@@ -285,30 +285,62 @@ func _build_snake_stats(metadata: Dictionary, product_id: String, asset_id: Stri
 func _on_button_unlock_pressed() -> void:
 	button_unlock.disabled = true
 	button_unlock.text = "Connecting..."
+	print("[YASG] Unlock button pressed")
 
 	# Step 1: Authenticate if needed
 	if not indienexus.is_authenticated():
+		print("[YASG] Not authenticated — starting OAuth...")
 		var ok: bool = await indienexus.authenticate()
 		if not ok:
+			print("[YASG] Authentication failed")
 			button_unlock.text = "Unlock Custom Snake"
 			button_unlock.disabled = false
 			return
+		print("[YASG] Authenticated as user ", indienexus.user_id)
+	else:
+		print("[YASG] Already authenticated as ", indienexus.user_id)
 
 	# Step 2: Get project ID from settings
 	button_unlock.text = "Checking configuration..."
 	var project_id := _get_project_id()
+	print("[YASG] Project ID: '", project_id, "'")
 	if project_id.is_empty():
-		_show_unlock_error("Project not configured. Set indienexus/config/global/project_id in Project Settings.")
+		print("[YASG] ERROR: project_id is empty!")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
+		return
+
+	var api_key := _get_api_key()
+	print("[YASG] API key: '", api_key.left(10), "...' (len=", api_key.length(), ")")
+	if api_key.is_empty():
+		print("[YASG] ERROR: api_key is empty!")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
 
 	# Step 3: Discover all collections in this project
 	button_unlock.text = "Discovering collections..."
-	var collections: Variant = await _get_json("/v1/projects/" + project_id + "/collections")
-	if collections == null or not collections is Array or collections.size() == 0:
-		_show_unlock_error("No collections found. Create one in the IndieNexus Dashboard.")
+	var path := "/v1/projects/" + project_id + "/collections"
+	print("[YASG] GET ", path)
+	var collections: Variant = await _get_json(path)
+	if collections == null:
+		print("[YASG] ERROR: collections returned null")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
+		return
+	if not collections is Array:
+		print("[YASG] ERROR: collections is not an Array, got ", typeof(collections))
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
+		return
+	print("[YASG] Found ", collections.size(), " collections")
+	if collections.size() == 0:
+		print("[YASG] ERROR: zero collections")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
 
-	# Step 3: Discover all collections in this project and build taken set
+	# Step 4: Build taken set from all collections
 	button_unlock.text = "Checking availability..."
 	var taken: Array[int] = []
 	var first_product_id: String = ""
@@ -316,17 +348,21 @@ func _on_button_unlock_pressed() -> void:
 		if not coll is Dictionary:
 			continue
 		var coll_id: String = coll.get("id", "")
+		print("[YASG] Collection: ", coll.get("name", "?"), " (", coll_id, ")")
 		if coll_id.is_empty():
 			continue
 
 		# Find one product to airdrop
 		if first_product_id.is_empty():
 			var products: Variant = await _get_json("/v1/collections/" + coll_id + "/products")
+			print("[YASG]   products: ", "null" if products == null else ("Array[" + str(products.size() if products is Array else 0) + "]" if products is Array else str(typeof(products))))
 			if products is Array and products.size() > 0 and products[0] is Dictionary:
 				first_product_id = products[0].get("id", "")
+				print("[YASG]   first_product_id = ", first_product_id)
 
-		# Get issued metadata (per-ownership) to build taken set
+		# Get issued metadata
 		var issued: Variant = await _get_json("/v1/collections/" + coll_id + "/issued-metadata")
+		print("[YASG]   issued-metadata: ", "null" if issued == null else ("Array[" + str(issued.size() if issued is Array else 0) + "]" if issued is Array else str(typeof(issued))))
 		if issued == null or not issued is Array:
 			continue
 		for entry in issued:
@@ -336,27 +372,32 @@ func _on_button_unlock_pressed() -> void:
 			if meta.has("combination_index"):
 				taken.append(int(meta["combination_index"]))
 
+	print("[YASG] first_product_id = '", first_product_id, "'")
 	if first_product_id.is_empty():
-		_show_unlock_error("No products found. Create one in the IndieNexus Dashboard.")
+		print("[YASG] ERROR: no products found in any collection")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
 
-	# Step 4: Pick random untaken combination_index
-	# Layer counts: [5, 5, 5, 6, 6, 3] → max 13,500 combos
+	# Step 5: Pick random untaken combination_index
 	const MAX_COMBOS := 13500
 	var available: Array[int] = []
-	# Only check up to a reasonable limit (avoid O(n²))
 	var check_limit: int = min(MAX_COMBOS, max(500, taken.size() * 3))
 	for i in range(1, check_limit + 1):
 		if not taken.has(i):
 			available.append(i)
 
+	print("[YASG] Taken: ", taken.size(), " combos, Available: ", available.size(), " combos (checked up to ", check_limit, ")")
 	if available.size() == 0:
-		_show_unlock_error("All custom snakes have been claimed! Check back later.")
+		print("[YASG] ERROR: all ", MAX_COMBOS, " combinations taken!")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
 
 	var combo: int = available[randi() % available.size()]
+	print("[YASG] Picked combination #", combo)
 
-	# Step 5: Generate stats (always better than Snek/Viper: 0.5–1.0 range)
+	# Step 6: Generate stats and airdrop
 	var stats: Dictionary = {
 		"combination_index": combo,
 		"collect_amount": "%.1f" % randf_range(0.5, 1.0),
@@ -370,20 +411,20 @@ func _on_button_unlock_pressed() -> void:
 		"wander_power": "%.1f" % randf_range(0.5, 1.0),
 	}
 
-	# Step 6: Airdrop with custom metadata
 	button_unlock.text = "Unlocking..."
-	var api_key := _get_api_key()
-	if api_key.is_empty():
-		_show_unlock_error("API key not configured. Set indienexus/api_key in settings.")
-		return
-
+	print("[YASG] Calling airdrop(product=", first_product_id, ", combo=", combo, ")")
 	var result = await indienexus.airdrop(first_product_id, api_key, "", "", stats)
 	if result == null:
-		_show_unlock_error("Airdrop failed. Please try again.")
+		print("[YASG] ERROR: airdrop returned null")
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
 	if result is Dictionary and result.has("error"):
-		_show_unlock_error("Airdrop failed: " + str(result.error))
+		print("[YASG] ERROR: airdrop error: ", result.error)
+		button_unlock.text = "Unlock Custom Snake"
+		button_unlock.disabled = false
 		return
+	print("[YASG] Airdrop result: ", result)
 
 	# Step 6: Refresh asset list — the new snake appears instantly
 	await _refresh_asset_list()
@@ -391,19 +432,9 @@ func _on_button_unlock_pressed() -> void:
 	button_unlock.disabled = false
 
 
-func _show_unlock_error(msg: String) -> void:
-	push_error("IndieNexus Unlock: " + msg)
-	# Show error on the button so the player can see it
-	button_unlock.text = msg
-	# Reset after 5 seconds
-	await get_tree().create_timer(5.0).timeout
-	button_unlock.text = "Unlock Custom Snake"
-	button_unlock.disabled = false
-
-
-func _get_collection_products(collection_id: String) -> Variant:
+func _get_json(path: String) -> Variant:
 	var api_key := _get_api_key()
-	var url := indienexus.base_url + "/v1/collections/" + collection_id + "/products"
+	var url := indienexus.base_url + path
 	var headers := _dict_to_packed({"X-API-Key": api_key})
 	var http := HTTPRequest.new()
 	add_child(http)
