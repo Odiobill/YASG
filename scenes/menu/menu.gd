@@ -426,8 +426,19 @@ func _on_button_unlock_pressed() -> void:
 		return
 	print("[YASG] Airdrop result: ", result)
 
-	# Step 6: Refresh asset list — the new snake appears instantly
-	await _refresh_asset_list()
+	# Add the new snake immediately from local data (don't wait for worker)
+	var snake: Dictionary = _build_snake_stats(stats, first_product_id, "")
+	var new_asset := {
+		"product_id": first_product_id,
+		"asset_id": result.get("purchase_id", ""),
+		"name": "YASG " + str(combo),
+		"snake": snake,
+		"image": null,
+		"font": null,
+	}
+	_add_asset_button(new_asset)
+	print("[YASG] Added custom snake to asset list")
+
 	button_unlock.text = "Unlock Custom Snake"
 	button_unlock.disabled = false
 
