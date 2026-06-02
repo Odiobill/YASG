@@ -259,17 +259,22 @@ func get_purchases(status: String = "", since: String = "") -> Variant:
 ## [param reason] Optional human-readable reason for the airdrop.
 ## [br][br]
 ## [b]Returns:[/b] A Dictionary with the airdrop result, or [code]null[/code] on error.
-func airdrop(product_id: String, api_key: String, target_user_id: String = "", reason: String = "") -> Variant:
+func airdrop(product_id: String, api_key: String, target_user_id: String = "", reason: String = "", metadata: Dictionary = {}) -> Variant:
 	var uid := target_user_id if not target_user_id.is_empty() else user_id
 	if uid.is_empty():
 		push_error("IndieNexus: No user_id available. Authenticate first or provide target_user_id.")
 		return null
 
-	var body := JSON.stringify({
+	var body_dict := {
 		"user_id": uid,
 		"product_id": product_id,
-		"reason": reason if not reason.is_empty() else null,
-	})
+	}
+	if not reason.is_empty():
+		body_dict["reason"] = reason
+	if metadata.size() > 0:
+		body_dict["metadata"] = metadata
+
+	var body := JSON.stringify(body_dict)
 
 	var headers := {
 		"Content-Type": "application/json",

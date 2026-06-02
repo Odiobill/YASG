@@ -259,7 +259,7 @@ func _build_snake_stats(metadata: Dictionary, product_id: String, asset_id: Stri
 	if metadata.has("combination_index"):
 		stats["serial"] = int(metadata["combination_index"])
 		# Derive skin from combination_index using the layer system
-		# Layer counts: [5, 5, 5, 6, 6, 3] → total 2,700 combos
+		# Layer counts: [5, 5, 5, 6, 6, 3] → 13,500 total combos
 		var index: int = int(stats["serial"]) - 1
 		var layer_counts := [5, 5, 5, 6, 6, 3]
 		var skin_multiplier := 1
@@ -308,48 +308,76 @@ func _on_button_unlock_pressed() -> void:
 		_show_unlock_error("No collections found. Create one in the IndieNexus Dashboard.")
 		return
 
-	# Step 4: Gather products from all collections
+	# Step 3: Discover all collections in this project and build taken set
 	button_unlock.text = "Checking availability..."
 	var taken: Array[int] = []
-	var available_products: Array[Dictionary] = []
+	var first_product_id: String = ""
 	for coll in collections:
 		if not coll is Dictionary:
 			continue
 		var coll_id: String = coll.get("id", "")
 		if coll_id.is_empty():
 			continue
-		var products: Variant = await _get_json("/v1/collections/" + coll_id + "/products")
-		if products == null or not products is Array:
-			continue
-		for p in products:
-			if not p is Dictionary:
-				continue
-			var meta: Dictionary = p.get("metadata", {})
-			if not meta.has("combination_index"):
-				continue
-			var idx: int = int(meta["combination_index"])
-			var issued: int = p.get("issuedCount", 0)
-			if issued > 0:
-				taken.append(idx)
-			else:
-				available_products.append(p)
 
-	# Step 5: Pick random untaken product
-	if available_products.size() == 0:
+		# Find one product to airdrop
+		if first_product_id.is_empty():
+			var products: Variant = await _get_json("/v1/collections/" + coll_id + "/products")
+			if products is Array and products.size() > 0 and products[0] is Dictionary:
+				first_product_id = products[0].get("id", "")
+
+		# Get issued metadata (per-ownership) to build taken set
+		var issued: Variant = await _get_json("/v1/collections/" + coll_id + "/issued-metadata")
+		if issued == null or not issued is Array:
+			continue
+		for entry in issued:
+			if not entry is Dictionary:
+				continue
+			var meta: Dictionary = entry.get("metadata", {})
+			if meta.has("combination_index"):
+				taken.append(int(meta["combination_index"]))
+
+	if first_product_id.is_empty():
+		_show_unlock_error("No products found. Create one in the IndieNexus Dashboard.")
+		return
+
+	# Step 4: Pick random untaken combination_index
+	# Layer counts: [5, 5, 5, 6, 6, 3] → max 13,500 combos
+	const MAX_COMBOS := 13500
+	var available: Array[int] = []
+	# Only check up to a reasonable limit (avoid O(n²))
+	var check_limit: int = min(MAX_COMBOS, max(500, taken.size() * 3))
+	for i in range(1, check_limit + 1):
+		if not taken.has(i):
+			available.append(i)
+
+	if available.size() == 0:
 		_show_unlock_error("All custom snakes have been claimed! Check back later.")
 		return
 
-	var chosen: Dictionary = available_products[randi() % available_products.size()]
-	var chosen_product_id: String = chosen.get("id", "")
+	var combo: int = available[randi() % available.size()]
 
-	# Step 5: Airdrop
+	# Step 5: Generate stats (always better than Snek/Viper: 0.5–1.0 range)
+	var stats: Dictionary = {
+		"combination_index": combo,
+		"collect_amount": "%.1f" % randf_range(0.5, 1.0),
+		"collision_drain": "%.1f" % randf_range(0.5, 1.0),
+		"dry_resistance": "%.1f" % randf_range(0.5, 1.0),
+		"fill_amount": "%.1f" % randf_range(0.5, 1.0),
+		"food_growth": "%.1f" % randf_range(0.5, 1.0),
+		"food_health": "%.1f" % randf_range(0.5, 1.0),
+		"steering_angle": "%.1f" % randf_range(0.5, 1.0),
+		"wander_drain": "%.1f" % randf_range(0.5, 1.0),
+		"wander_power": "%.1f" % randf_range(0.5, 1.0),
+	}
+
+	# Step 6: Airdrop with custom metadata
 	button_unlock.text = "Unlocking..."
 	var api_key := _get_api_key()
 	if api_key.is_empty():
 		_show_unlock_error("API key not configured. Set indienexus/api_key in settings.")
 		return
 
-	var result = await indienexus.airdrop(chosen_product_id, api_key)
+	var result = await indienexus.airdrop(first_product_id, api_key, "", "", stats)
 	if result == null:
 		_show_unlock_error("Airdrop failed. Please try again.")
 		return
