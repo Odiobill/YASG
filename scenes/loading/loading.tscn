@@ -1,8 +1,7 @@
-[gd_scene load_steps=7 format=3 uid="uid://0xcwm5ddqo1t"]
+[gd_scene load_steps=5 format=3 uid="uid://0xcwm5ddqo1t"]
 
 [ext_resource type="Theme" uid="uid://m81iai1qnub" path="res://scenes/loading/loading_theme.tres" id="1_1feui"]
 [ext_resource type="Script" path="res://scenes/loading/loading.gd" id="1_wcye5"]
-[ext_resource type="Script" path="res://addons/nmkr/nmkr.gd" id="1_x10m3"]
 [ext_resource type="FontFile" uid="uid://c6b2xtig7pet5" path="res://assets/fonts/pixlkrud.ttf" id="2_o5hsb"]
 [ext_resource type="PackedScene" uid="uid://b4sjlimflax5" path="res://scenes/menu/menu.tscn" id="3_j863b"]
 
@@ -24,9 +23,6 @@ theme = ExtResource("1_1feui")
 script = ExtResource("1_wcye5")
 next_scene = ExtResource("3_j863b")
 
-[node name="NMKR" type="Node" parent="."]
-script = ExtResource("1_x10m3")
-
 [node name="VBoxContainer" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -47,10 +43,11 @@ text = "Yet Another Snake Game"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="LabelProject" type="Label" parent="VBoxContainer"]
+[node name="LabelDescription" type="Label" parent="VBoxContainer"]
 layout_mode = 2
-text = "YASG is an open-source project, built as an example to showcase
-some of the features provided by the NMKR PLUGIN for GODOT."
+text = "A snake game with island restoration.
+Snek and Viper are always free to play.
+Unlock a custom snake to reach higher levels."
 horizontal_alignment = 1
 vertical_alignment = 1
 uppercase = true
@@ -58,26 +55,9 @@ uppercase = true
 [node name="ControlCenter" type="Control" parent="VBoxContainer"]
 layout_mode = 2
 
-[node name="LabelDescription" type="Label" parent="VBoxContainer"]
+[node name="ButtonGame" type="Button" parent="VBoxContainer"]
 layout_mode = 2
-text = "To play this game, you need a Cardano wallet containing
-$SNEK, $VIPER, or a custom YASG NFT.
-Please consider minting one to support yasg!"
-horizontal_alignment = 1
-vertical_alignment = 1
-uppercase = true
-
-[node name="HSplitContainer" type="HSplitContainer" parent="VBoxContainer"]
-layout_mode = 2
-split_offset = 480
-
-[node name="ButtonMint" type="Button" parent="VBoxContainer/HSplitContainer"]
-layout_mode = 2
-text = "Mint a YASG NFT"
-
-[node name="ButtonGame" type="Button" parent="VBoxContainer/HSplitContainer"]
-layout_mode = 2
-text = "Load Game"
+text = "Play"
 
 [node name="PanelMessage" type="Panel" parent="."]
 layout_mode = 1
@@ -134,6 +114,5 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[connection signal="pressed" from="VBoxContainer/HSplitContainer/ButtonMint" to="." method="_on_button_mint_pressed"]
-[connection signal="pressed" from="VBoxContainer/HSplitContainer/ButtonGame" to="." method="_on_button_game_pressed"]
+[connection signal="pressed" from="VBoxContainer/ButtonGame" to="." method="_on_button_game_pressed"]
 [connection signal="pressed" from="PanelMessage/Button" to="." method="_on_panel_message_button_pressed"]
