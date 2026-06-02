@@ -1,8 +1,8 @@
-[gd_scene load_steps=16 format=3 uid="uid://b4sjlimflax5"]
+[gd_scene load_steps=15 format=3 uid="uid://b4sjlimflax5"]
 
 [ext_resource type="Theme" uid="uid://bmaxqtcr7qr86" path="res://scenes/menu/theme.tres" id="1_bw3ll"]
 [ext_resource type="Script" path="res://scenes/menu/menu.gd" id="2_qgfn3"]
-[ext_resource type="Script" path="res://addons/nmkr/nmkr.gd" id="3_8lhhq"]
+[ext_resource type="Script" path="res://addons/indienexus/indienexus.gd" id="3_indx"]
 [ext_resource type="Texture2D" uid="uid://ctt3wynoca0rm" path="res://scenes/menu/images/background.png" id="4_40gna"]
 [ext_resource type="PackedScene" uid="uid://cbgl2p3wj4180" path="res://scenes/menu/asset_box.tscn" id="5_wad4v"]
 [ext_resource type="FontFile" uid="uid://c6b2xtig7pet5" path="res://assets/fonts/pixlkrud.ttf" id="6_20dmy"]
@@ -31,12 +31,11 @@ animation_min_time = 2.0
 animation_max_time = 7.0
 animation_min_speed = 0.05
 animation_max_speed = 0.15
-policy_ids = PackedStringArray("279c909f348e533da5808898f87f9a14bb2c3dfbbacccd631d927a3f", "caff93803e51c7b97bf79146790bfa3feb0d0b856ef16113b391b997", "4b839eb0c2757e3795b181f5884323e163ce2b40d04aab6e04468069")
 asset_box = NodePath("AssetBox")
 title_distance = 350.0
 
-[node name="NMKR" type="Node" parent="."]
-script = ExtResource("3_8lhhq")
+[node name="IndieNexusClient" type="Node" parent="."]
+script = ExtResource("3_indx")
 
 [node name="TextureRect" type="TextureRect" parent="."]
 layout_mode = 1
@@ -115,7 +114,7 @@ offset_left = 784.0
 offset_right = 947.0
 offset_bottom = 540.0
 
-[node name="VBoxContainerWallet" type="VBoxContainer" parent="."]
+[node name="VBoxContainerAssets" type="VBoxContainer" parent="."]
 custom_minimum_size = Vector2(240, 0)
 layout_mode = 1
 offset_left = 7.0
@@ -123,13 +122,9 @@ offset_right = 247.0
 offset_bottom = 56.0
 theme_override_constants/separation = 8
 
-[node name="ControlTop" type="Control" parent="VBoxContainerWallet"]
+[node name="ControlTop" type="Control" parent="VBoxContainerAssets"]
 custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
-
-[node name="LabelWallet" type="Label" parent="VBoxContainerWallet"]
-layout_mode = 2
-text = "NO WALLET :("
 
 [node name="VBoxContainer" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -144,6 +139,14 @@ grow_vertical = 2
 theme_override_constants/separation = 12
 alignment = 2
 
+[node name="ButtonUnlock" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "UNLOCK CUSTOM SNAKE"
+
+[node name="SoundEffects" parent="VBoxContainer/ButtonUnlock" instance=ExtResource("14_ik4x5")]
+focus_entered_sound = "sfx_button_hover"
+pressed_sound = "sfx_button_pressed"
+
 [node name="ButtonSettings" type="Button" parent="VBoxContainer"]
 layout_mode = 2
 shortcut_feedback = false
@@ -152,14 +155,6 @@ text = "HOW TO PLAY
 "
 
 [node name="SoundEffects" parent="VBoxContainer/ButtonSettings" instance=ExtResource("14_ik4x5")]
-focus_entered_sound = "sfx_button_hover"
-pressed_sound = "sfx_button_pressed"
-
-[node name="ButtonVerify" type="Button" parent="VBoxContainer"]
-layout_mode = 2
-text = "VERIFY WALLET"
-
-[node name="SoundEffects" parent="VBoxContainer/ButtonVerify" instance=ExtResource("14_ik4x5")]
 focus_entered_sound = "sfx_button_hover"
 pressed_sound = "sfx_button_pressed"
 
@@ -201,60 +196,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxEmpty_uprgl")
-
-[node name="PanelError" type="Panel" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -256.0
-offset_top = -192.0
-offset_right = 256.0
-offset_bottom = 192.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBoxContainer" type="VBoxContainer" parent="PanelError"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_constants/separation = 32
-
-[node name="LabelTitle" type="Label" parent="PanelError/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "SERVER ERROR"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="LabelDescription" type="Label" parent="PanelError/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "COULD NOT CONNECT TO THE
-NMKR API SERVER.
-PLEASE TRY AGAIN LATER."
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="HBoxContainer" type="HBoxContainer" parent="PanelError/VBoxContainer"]
-layout_mode = 2
-theme_override_constants/separation = 64
-alignment = 1
-
-[node name="ButtonError" type="Button" parent="PanelError/VBoxContainer/HBoxContainer"]
-layout_mode = 2
-text = "QUIT
-"
-
-[node name="SoundEffects" parent="PanelError/VBoxContainer/HBoxContainer/ButtonError" instance=ExtResource("14_ik4x5")]
-focus_entered_sound = "sfx_button_hover"
-pressed_sound = "sfx_button_pressed"
 
 [node name="PanelConfirm" type="Panel" parent="."]
 visible = false
@@ -312,105 +253,6 @@ text = "NO, THANKS"
 [node name="SoundEffects" parent="PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo" instance=ExtResource("14_ik4x5")]
 focus_entered_sound = "sfx_button_hover"
 pressed_sound = "sfx_button_pressed"
-
-[node name="PanelVerify" type="Panel" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -256.0
-offset_top = -256.0
-offset_right = 256.0
-offset_bottom = 256.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBoxContainer" type="VBoxContainer" parent="PanelVerify"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-pivot_offset = Vector2(0.5, 0.5)
-alignment = 1
-
-[node name="LabelTitle" type="Label" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "SEND THIS EXACT AMOUNT OF ADA
-TO THE FOLLOWING ADDRESS:"
-horizontal_alignment = 1
-
-[node name="ControlAmount" type="Control" parent="PanelVerify/VBoxContainer"]
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-
-[node name="LabelAmount" type="Label" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "PLEASE WAIT..."
-horizontal_alignment = 1
-
-[node name="ControlAddress" type="Control" parent="PanelVerify/VBoxContainer"]
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-
-[node name="HBoxContainerAddress" type="HBoxContainer" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-alignment = 1
-
-[node name="ButtonAddress" type="Button" parent="PanelVerify/VBoxContainer/HBoxContainerAddress"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 8
-text = "PLEASE WAIT..."
-
-[node name="SoundEffects" parent="PanelVerify/VBoxContainer/HBoxContainerAddress/ButtonAddress" instance=ExtResource("14_ik4x5")]
-focus_entered_sound = "sfx_button_hover"
-pressed_sound = "sfx_button_pressed"
-
-[node name="LabelAddress" type="Label" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "(CLICK THE ADDRESS TO COPY)"
-horizontal_alignment = 1
-
-[node name="ControlMessage" type="Control" parent="PanelVerify/VBoxContainer"]
-custom_minimum_size = Vector2(0, 32)
-layout_mode = 2
-
-[node name="LabelMessage" type="Label" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Please be patient:
-The operation may require a few minutes...
-This window will close itself once completed."
-horizontal_alignment = 1
-uppercase = true
-
-[node name="ControlCancel" type="Control" parent="PanelVerify/VBoxContainer"]
-custom_minimum_size = Vector2(0, 32)
-layout_mode = 2
-
-[node name="HBoxContainer" type="HBoxContainer" parent="PanelVerify/VBoxContainer"]
-layout_mode = 2
-alignment = 2
-
-[node name="ButtonCancel" type="Button" parent="PanelVerify/VBoxContainer/HBoxContainer"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "CANCEL"
-
-[node name="SoundEffects" parent="PanelVerify/VBoxContainer/HBoxContainer/ButtonCancel" instance=ExtResource("14_ik4x5")]
-focus_entered_sound = "sfx_button_hover"
-pressed_sound = "sfx_button_pressed"
-
-[node name="ControlCancel" type="Control" parent="PanelVerify/VBoxContainer/HBoxContainer"]
-custom_minimum_size = Vector2(32, 0)
-layout_mode = 2
 
 [node name="PanelSettings" type="Panel" parent="."]
 visible = false
@@ -500,71 +342,60 @@ text = "WATER IS DRAINED MORE ON SEA AND DIRT."
 horizontal_alignment = 1
 
 [node name="ControlSettings" type="Control" parent="PanelSettings/VBoxContainer"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 
 [node name="HBoxContainerSettings" type="HBoxContainer" parent="PanelSettings/VBoxContainer"]
 layout_mode = 2
-theme_override_constants/separation = 48
+theme_override_constants/separation = 16
 alignment = 1
 
-[node name="HSliderMaster" type="HSlider" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
-custom_minimum_size = Vector2(100, 0)
+[node name="LabelMaster" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
 layout_mode = 2
+text = "MASTER:"
+
+[node name="HSliderMaster" type="HSlider" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
+layout_mode = 2
+size_flags_horizontal = 3
 max_value = 1.0
-step = 0.1
+step = 0.05
 value = 1.0
 
-[node name="Label" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMaster"]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 46.0
-theme_override_font_sizes/font_size = 8
-text = "MASTER VOLUME"
-vertical_alignment = 2
+[node name="LabelMusic" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
+layout_mode = 2
+text = "MUSIC:"
 
 [node name="HSliderMusic" type="HSlider" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
-custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 max_value = 1.0
-step = 0.1
+step = 0.05
 value = 1.0
 
-[node name="Label" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMusic"]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 46.0
-theme_override_font_sizes/font_size = 8
-text = "MUSIC VOLUME"
-vertical_alignment = 2
+[node name="LabelEffects" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
+layout_mode = 2
+text = "EFFECTS:"
 
 [node name="HSliderEffects" type="HSlider" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
-custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
+size_flags_horizontal = 3
 max_value = 1.0
-step = 0.1
+step = 0.05
 value = 1.0
 
-[node name="Label" type="Label" parent="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderEffects"]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 46.0
-theme_override_font_sizes/font_size = 8
-text = "SOUNDS VOLUME"
-vertical_alignment = 2
-
-[node name="ButtonCloseSettings" type="Button" parent="PanelSettings/VBoxContainer/HBoxContainerSettings"]
+[node name="ControlCloseSettings" type="Control" parent="PanelSettings/VBoxContainer"]
+custom_minimum_size = Vector2(0, 16)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+
+[node name="ButtonCloseSettings" type="Button" parent="PanelSettings/VBoxContainer"]
+layout_mode = 2
 text = "CLOSE"
 
-[node name="SoundEffects" parent="PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings" instance=ExtResource("14_ik4x5")]
-mouse_entered_sound = "sfx_button_hover"
+[node name="SoundEffects" parent="PanelSettings/VBoxContainer/ButtonCloseSettings" instance=ExtResource("14_ik4x5")]
 focus_entered_sound = "sfx_button_hover"
 pressed_sound = "sfx_button_pressed"
 
 [node name="ColorRect" type="ColorRect" parent="."]
-visible = false
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -573,23 +404,19 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 1)
 
-[connection signal="mouse_entered" from="VBoxContainer/ButtonSettings" to="." method="_on_button_settings_mouse_entered"]
+[connection signal="pressed" from="VBoxContainer/ButtonUnlock" to="." method="_on_button_unlock_pressed"]
+[connection signal="mouse_entered" from="VBoxContainer/ButtonUnlock" to="." method="_on_button_unlock_mouse_entered"]
 [connection signal="pressed" from="VBoxContainer/ButtonSettings" to="." method="_on_button_settings_pressed"]
-[connection signal="mouse_entered" from="VBoxContainer/ButtonVerify" to="." method="_on_button_verify_mouse_entered"]
-[connection signal="pressed" from="VBoxContainer/ButtonVerify" to="." method="_on_button_verify_pressed"]
-[connection signal="mouse_entered" from="VBoxContainer/ButtonQuit" to="." method="_on_button_quit_mouse_entered"]
+[connection signal="mouse_entered" from="VBoxContainer/ButtonSettings" to="." method="_on_button_settings_mouse_entered"]
 [connection signal="pressed" from="VBoxContainer/ButtonQuit" to="." method="_on_button_quit_pressed"]
+[connection signal="mouse_entered" from="VBoxContainer/ButtonQuit" to="." method="_on_button_quit_mouse_entered"]
 [connection signal="toggled" from="CheckButtonFullScreen" to="." method="_on_check_button_full_screen_toggled"]
-[connection signal="mouse_entered" from="PanelError/VBoxContainer/HBoxContainer/ButtonError" to="." method="_on_button_yes_mouse_entered"]
-[connection signal="pressed" from="PanelError/VBoxContainer/HBoxContainer/ButtonError" to="." method="_on_button_error_pressed"]
-[connection signal="mouse_entered" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes" to="." method="_on_button_yes_mouse_entered"]
-[connection signal="pressed" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes" to="." method="_on_button_yes_pressed"]
-[connection signal="mouse_entered" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo" to="." method="_on_button_no_mouse_entered"]
-[connection signal="pressed" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo" to="." method="_on_button_no_pressed"]
-[connection signal="pressed" from="PanelVerify/VBoxContainer/HBoxContainerAddress/ButtonAddress" to="." method="_on_button_address_pressed"]
-[connection signal="pressed" from="PanelVerify/VBoxContainer/HBoxContainer/ButtonCancel" to="." method="_on_button_cancel_pressed"]
 [connection signal="value_changed" from="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMaster" to="." method="_on_h_slider_master_value_changed"]
 [connection signal="value_changed" from="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMusic" to="." method="_on_h_slider_music_value_changed"]
 [connection signal="value_changed" from="PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderEffects" to="." method="_on_h_slider_effects_value_changed"]
-[connection signal="mouse_entered" from="PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings" to="." method="_on_button_close_settings_mouse_entered"]
-[connection signal="pressed" from="PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings" to="." method="_on_button_close_settings_pressed"]
+[connection signal="pressed" from="PanelSettings/VBoxContainer/ButtonCloseSettings" to="." method="_on_button_close_settings_pressed"]
+[connection signal="mouse_entered" from="PanelSettings/VBoxContainer/ButtonCloseSettings" to="." method="_on_button_close_settings_mouse_entered"]
+[connection signal="pressed" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes" to="." method="_on_button_yes_pressed"]
+[connection signal="mouse_entered" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes" to="." method="_on_button_yes_mouse_entered"]
+[connection signal="pressed" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo" to="." method="_on_button_no_pressed"]
+[connection signal="mouse_entered" from="PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo" to="." method="_on_button_no_mouse_entered"]

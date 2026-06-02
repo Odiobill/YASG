@@ -1,399 +1,410 @@
 extends Control
 
+## Main menu for YASG. Handles snake selection, IndieNexus OAuth, and the
+## custom snake unlock flow.
+##
+## [b]Free characters:[/b] Snek and Viper are always available — no login needed.
+## Both have the same base stats. Capped at level 3.
+##
+## [b]Custom snakes:[/b] unlocked via IndieNexus OAuth. The game picks a random
+## untaken combination from the available pool and airdrops it instantly.
+## Custom snakes can reach level 5 and have better stats.
+##
+## [b]Settings:[/b] volume sliders and fullscreen toggle, persisted to
+## ConfigfileHandler.
 
 signal confirmed(result: bool)
-signal verification_completed(result: int)
 
+enum VerificationResult { SUCCESS, CANCEL, FAILURE }
 
-enum VerificationResult
-{
-	SUCCESS,
-	CANCEL,
-	FAILURE,
-}
+# ── Constants ─────────────────────────────────────────────────────────────────
 
-const HANDLE_P_ID := "f0ff48bbb7bbe9d59a40f1ce90e9e9d0ff5002ec48f232b49ca0fb9a"
 const ASSET_BUTTON := preload("res://scenes/menu/asset_button.tscn")
+const SNEK_FONT := preload("res://scenes/menu/fonts/TitanOne-Regular.ttf")
+const SNEK_ICON := preload("res://scenes/menu/images/snek.png")
+const VIPER_ICON := preload("res://scenes/menu/images/viper.png")
+
+# ── Exports ───────────────────────────────────────────────────────────────────
 
 @export var sprites: Array[Sprite2D]
 @export var animation_min_time: float = 3.0
 @export var animation_max_time: float = 10.0
 @export var animation_min_speed: float = 0.1
 @export var animation_max_speed: float = 0.2
-@export var verification_check_time: int = 7
-@export var policy_ids: PackedStringArray
 @export var asset_box: AssetBox
 @export var title_distance: float
-var _config_wallet := ""
-var _verification_address := ""
-var _verification_uid := ""
-var _verification_timer: Timer
-var _asset_buttons: Array[AssetButton] = []
+
+# ── Internal State ────────────────────────────────────────────────────────────
+
 var _animations: Array[Dictionary] = []
-var _volumeMaster: float
-var _volumeBgm: float
-var _volumeSfx: float
-@onready var nmkr: NMKR = $NMKR
+var _asset_buttons: Array[AssetButton] = []
+var _volume_master: float
+var _volume_bgm: float
+var _volume_sfx: float
+
+# ── Node References ───────────────────────────────────────────────────────────
+
+@onready var indienexus: IndieNexusClient = $IndieNexusClient
 @onready var label_title: Label = $TextureRect/LabelTitle
 @onready var color_rect: ColorRect = $ColorRect
 @onready var panel_confirm: Panel = $PanelConfirm
 @onready var panel_settings: Panel = $PanelSettings
-@onready var panel_verify: Panel = $PanelVerify
-@onready var panel_error: Panel = $PanelError
 @onready var panel_click_shield: Panel = $PanelClickShield
+@onready var container_assets: VBoxContainer = $VBoxContainerAssets
+@onready var button_unlock: Button = $VBoxContainer/ButtonUnlock
 @onready var button_settings: Button = $VBoxContainer/ButtonSettings
-@onready var button_close_settings: Button = $PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings
-@onready var button_verify: Button = $VBoxContainer/ButtonVerify
 @onready var button_quit: Button = $VBoxContainer/ButtonQuit
-@onready var button_address: Button = $PanelVerify/VBoxContainer/HBoxContainerAddress/ButtonAddress
-@onready var button_yes: Button = $PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes
-@onready var button_no: Button = $PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo
-@onready var label_amount: Label = $PanelVerify/VBoxContainer/LabelAmount
-@onready var label_address: Label = $PanelVerify/VBoxContainer/LabelAddress
-@onready var label_wallet: Label = $VBoxContainerWallet/LabelWallet
-@onready var container_wallet: VBoxContainer = $VBoxContainerWallet
 @onready var h_slider_master: HSlider = $PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMaster
 @onready var h_slider_music: HSlider = $PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderMusic
 @onready var h_slider_effects: HSlider = $PanelSettings/VBoxContainer/HBoxContainerSettings/HSliderEffects
 @onready var check_button_full_screen: CheckButton = $CheckButtonFullScreen
 
 
-# Called when the node enters the scene tree for the first time.
+# ── Lifecycle ─────────────────────────────────────────────────────────────────
+
 func _ready() -> void:
-	_volumeMaster = ConfigfileHandler.get_value("audio", "volume_master")
-	h_slider_master.value = _volumeMaster
-	_volumeBgm = ConfigfileHandler.get_value("audio", "volume_bgm")
-	h_slider_music.value = _volumeBgm
-	_volumeSfx = ConfigfileHandler.get_value("audio", "volume_sfx")
-	h_slider_effects.value = _volumeSfx
-	
-	check_button_full_screen.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN 
-	
+	# Audio settings
+	_volume_master = ConfigfileHandler.get_value("audio", "volume_master")
+	h_slider_master.value = _volume_master
+	_volume_bgm = ConfigfileHandler.get_value("audio", "volume_bgm")
+	h_slider_music.value = _volume_bgm
+	_volume_sfx = ConfigfileHandler.get_value("audio", "volume_sfx")
+	h_slider_effects.value = _volume_sfx
+
+	check_button_full_screen.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+	# Fade-in animation
 	color_rect.visible = true
 	color_rect.color = Color.BLACK
 	var label_position := label_title.position
 	label_title.position.y -= title_distance
 	panel_click_shield.visible = false
-	
-	#AudioManager.bus_volume("bgm", 0.1)
-	_verification_timer = Timer.new()
-	_verification_timer.autostart = false
-	_verification_timer.one_shot = true
-	_verification_timer.timeout.connect(_on_verification_timer_timeout)
-	add_child(_verification_timer)
-	
-	nmkr.error.connect(_on_nmkr_error)
-	
-	_update_verify_button()
-	
 	panel_settings.visible = false
 	panel_confirm.visible = false
-	panel_verify.visible = false
-	
+
+	# Background sprite animations
 	for sprite: Sprite2D in sprites:
 		_animations.append({
 			"sprite": sprite,
 			"time_max": randf_range(animation_min_time, animation_max_time),
 			"time_elapsed": 0.0,
 		})
-	
+
 	var tween := get_tree().create_tween()
 	tween.set_ease(Tween.EASE_IN)
 	tween.tween_property(color_rect, "color", Color.TRANSPARENT, 1.5)
-	tween.finished.connect(func(): color_rect.visible = false )
-	
+	tween.finished.connect(func(): color_rect.visible = false)
+
 	await get_tree().create_timer(0.5).timeout
 	tween = get_tree().create_tween()
 	tween.set_ease(Tween.EASE_OUT)
 	tween.tween_property(label_title, "position", label_position, 1.0)
 	tween.finished.connect(func(): AudioManager.audio("bgm_menu").play())
 
+	# Build asset list
+	_refresh_asset_list()
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
+
+# ── Frame Update ──────────────────────────────────────────────────────────────
+
 func _process(delta: float) -> void:
 	for i in _animations.size():
 		_animations[i]["time_elapsed"] += delta
 		if _animations[i]["time_elapsed"] > _animations[i]["time_max"]:
 			_animations[i]["time_elapsed"] = 0.0
 			_animations[i]["time_max"] = randf_range(animation_min_time, animation_max_time)
-			
 			_animate(
 				_animations[i]["sprite"],
 				_animations[i]["sprite"].hframes * randf_range(animation_min_speed, animation_max_speed)
 			)
 
 
+# ── Confirm Dialog ────────────────────────────────────────────────────────────
+
 func confirm() -> bool:
 	panel_click_shield.visible = true
 	panel_confirm.visible = true
 	var result: bool = await confirmed
-	
 	panel_confirm.visible = false
 	panel_click_shield.visible = false
 	return result
 
 
-func get_snake_stats(asset: Dictionary) -> Dictionary:
-	var stats: Dictionary = {}
-	
-	if asset["policyId"] == asset_box.SNEK_P_ID:
-		stats["skin"] = 0
-	elif asset["policyId"] == asset_box.VIPER_P_ID:
-		stats["skin"] = 1
-	elif asset["policyId"] == asset_box.SNAKE_P_ID:
-		var nft_number := int(asset["assetName"].right(5))
-		stats["serial"] = nft_number
-		stats["skin"] = _skin_index(nft_number) + 2
-		var metadata: Dictionary = asset["metadata"]["721"][asset["policyId"]][asset["assetName"]]
-		for key in metadata.keys():
-			if key in [
-				"collect_amount",
-				"collision_drain",
-				"dry_resistance",
-				"fill_amount",
-				"food_growth",
-				"food_health",
-				"steering_angle",
-				"wander_drain",
-				"wander_power",
-			]:
-				stats[key] = float(metadata[key])
+# ── Asset List ────────────────────────────────────────────────────────────────
 
-	return stats
+## Rebuilds the asset button list. Snek and Viper are always shown.
+## Custom snakes are loaded from IndieNexus if authenticated.
+func _refresh_asset_list() -> void:
+	_clear_asset_buttons()
+
+	# Free characters — always available
+	_add_asset_button(_make_snek_asset())
+	_add_asset_button(_make_viper_asset())
+
+	# Custom snakes — only if authenticated
+	if indienexus.is_authenticated():
+		await _load_custom_snakes()
 
 
-func _string_to_hex(input: String) -> String:
-	var hex_string = ""
-	for character in input:
-		hex_string += "%02X" % character.unicode_at(0)
-	return hex_string
+func _clear_asset_buttons() -> void:
+	for btn in _asset_buttons:
+		btn.queue_free()
+	_asset_buttons.clear()
+	asset_box.asset = {}
 
 
-func _animate(sprite: Sprite2D, time: float) -> void:
-	var tween := get_tree().create_tween()
-	tween.set_ease(Tween.EASE_OUT_IN)
-	tween.tween_property(sprite, "frame", sprite.hframes - 1, time)
-	await get_tree().create_timer(time + time / sprite.hframes).timeout
-	
-	sprite.frame = 0
-
-
-func _update_verify_button() -> void:
-	var config_wallet = ConfigfileHandler.get_value("wallet", "stake_address")
-	if config_wallet:
-		_config_wallet = str(config_wallet)
-		button_verify.text = "FORGET WALLET"
-		
-		_update_wallet()
-	else:
-		_config_wallet = ""
-		button_verify.text = "VERIFY WALLET"
-
-
-func _skin_index(image_number: int) -> int:
-	var index = image_number - 1
-	var layer_textures = [5, 5, 5, 6, 6, 3]
-	
-	# Calculate the multiplier for the skin layer (Layer 1)
-	var skin_multiplier = 1
-	for i in range(2, layer_textures.size()):
-		skin_multiplier *= layer_textures[i]
-	
-	# Calculate the skin index
-	var skin_index = (index / skin_multiplier) % layer_textures[1]
-	
-	return skin_index
-
-
-func _update_wallet() -> void:
-	if _asset_buttons.size() > 0:
-		for assetButton in _asset_buttons:
-			assetButton.queue_free()
-		_asset_buttons.clear()
-	
-	if _config_wallet.length() > 0:
-		label_wallet.text = "LOADING WALLET...\n\nPLEASE WAIT...\n"
-		
-		var os := OS.get_name()
-		if os in [ "HTML5", "Web" ]:
-			nmkr.accept_gzip = false
-
-		var foundHandle := ""
-		
-		var assets := await nmkr.get_all_assets_in_wallet(_config_wallet)
-		for asset in assets:
-			if not asset.has("assetName"):
-				continue
-			
-			var hex := _string_to_hex(asset["assetName"])
-			asset["policyId"] = asset["unit"].left(asset["unit"].length() - hex.length())
-			
-			if asset["unit"].begins_with(HANDLE_P_ID):
-				if foundHandle != "":
-					continue
-				foundHandle = "$" + asset["assetName"].to_upper().left(14)
-			elif policy_ids.has(asset["policyId"]):
-				if asset["policyId"] not in [ asset_box.SNEK_P_ID, asset_box.VIPER_P_ID ]:
-					var metadata := await nmkr.get_metadata_for_token(asset["policyId"], asset["assetNameInHex"])
-					asset["metadata"] = metadata
-				
-				asset["snake"] = get_snake_stats(asset)
-				
-				var button := ASSET_BUTTON.instantiate() as AssetButton
-				button.asset = asset
-				button.asset_selected.connect(_handle_asset_selected)
-				_asset_buttons.append(button)
-				container_wallet.add_child(button)
-		
-		label_wallet.text = foundHandle if foundHandle != "" else \
-			_config_wallet.left(7) + \
-			"......." + \
-			_config_wallet.right(7)
-	else:
-		label_wallet.text = "PLEASE VERIFY WALLET"
+func _add_asset_button(asset: Dictionary) -> void:
+	var button := ASSET_BUTTON.instantiate() as AssetButton
+	button.asset = asset
+	button.asset_selected.connect(_handle_asset_selected)
+	_asset_buttons.append(button)
+	container_assets.add_child(button)
 
 
 func _handle_asset_selected(asset: Dictionary) -> void:
 	asset_box.asset = asset
 
 
-func _quit() -> void:
-	AudioManager.audio("bgm_menu").stop()
-	color_rect.visible = true
-	var tween := get_tree().create_tween()
-	tween.set_ease(Tween.EASE_IN)
-	tween.tween_property(color_rect, "color", Color.BLACK, 1.0)
-	tween.finished.connect(func():
-		get_tree().quit()
-	)
+# ── Free Characters ───────────────────────────────────────────────────────────
+
+func _make_snek_asset() -> Dictionary:
+	return {
+		"product_id": "snek",
+		"name": "SNEK",
+		"snake": {
+			"skin": 0,
+			"is_custom": false,
+		},
+		"image": SNEK_ICON,
+		"font": SNEK_FONT,
+	}
 
 
-func _handle_verify_button() -> void:
-	if _config_wallet.length() > 0:
-		var result := await confirm()
-		
-		if result:
-			ConfigfileHandler.erase_section("wallet")
-			_update_verify_button()
-	else:
-		panel_verify.visible = true
-		button_address.disabled = true
-		var wallet_validation := await nmkr.get_wallet_validation_address()
-		
-		_verification_address = wallet_validation["address"]
-		_verification_uid = wallet_validation["validationUId"]
-		button_address.disabled = false
-		button_address.text = \
-			_verification_address.left(7) \
-			+ "......." \
-			+ _verification_address.right(7)
-		label_amount.text = str(wallet_validation["lovelace"] / 1000000.0) + " ADA"
-		
-		_verification_timer.start(verification_check_time)
-		
-		var verification_result: VerificationResult = await verification_completed
-		
-		if verification_result == VerificationResult.SUCCESS:
-			_update_verify_button()
-		
-		panel_verify.visible = false
+func _make_viper_asset() -> Dictionary:
+	return {
+		"product_id": "viper",
+		"name": "VIPER",
+		"snake": {
+			"skin": 1,
+			"is_custom": false,
+		},
+		"image": VIPER_ICON,
+		"font": SNEK_FONT,
+	}
 
 
-func _on_verification_timer_timeout() -> void:
-	var validation := await nmkr.check_wallet_validation(_verification_uid)
-	
-	if validation:
-		if validation.has("stakeAddress") and validation["stakeAddress"].length() > 5:
-			ConfigfileHandler.set_value("wallet", "stake_address", validation["stakeAddress"])
-			verification_completed.emit(VerificationResult.SUCCESS)
+# ── Custom Snakes (IndieNexus) ────────────────────────────────────────────────
+
+## Loads custom snakes owned by the authenticated user from the IndieNexus API.
+func _load_custom_snakes() -> void:
+	var assets = await indienexus.get_assets()
+	if assets == null or not assets is Array:
+		return
+
+	for entry in assets:
+		var product_id: String = entry.get("product_id", "")
+		var asset_id: String = entry.get("asset_id", "")
+
+		# Fetch product details to get metadata
+		var product := await _get_product(product_id)
+		if product == null:
+			continue
+
+		var metadata: Dictionary = product.get("metadata", {})
+		var snake: Dictionary = _build_snake_stats(metadata, product_id, asset_id)
+
+		var asset_dict := {
+			"product_id": product_id,
+			"asset_id": asset_id,
+			"name": product.get("name", "Custom Snake"),
+			"snake": snake,
+			"image": product.get("image", null),
+			"font": null,  # custom snakes use default font
+		}
+		_add_asset_button(asset_dict)
+
+
+## Fetches a single product from the IndieNexus API.
+## Uses the API key to query the collection endpoint.
+func _get_product(product_id: String) -> Variant:
+	var api_key := _get_api_key()
+	var url := indienexus.base_url + "/v1/products/" + product_id
+	var headers := _dict_to_packed(["X-API-Key", api_key])
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request(url, headers, HTTPClient.METHOD_GET, "")
+	var result: Array = await http.request_completed
+	http.queue_free()
+
+	var response_code := result[1] as int
+	var body: PackedByteArray = result[3]
+	if response_code != 200 or body.size() == 0:
+		return null
+
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) != OK:
+		return null
+	return json.get_data()
+
+
+## Builds snake stats from product metadata.
+## Custom snakes get stats in the 0.5–1.0 range (always better than free chars).
+func _build_snake_stats(metadata: Dictionary, product_id: String, asset_id: String) -> Dictionary:
+	var stats: Dictionary = {
+		"is_custom": true,
+		"product_id": product_id,
+		"asset_id": asset_id,
+	}
+
+	if metadata.has("combination_index"):
+		stats["serial"] = int(metadata["combination_index"])
+		# Derive skin from combination_index using the layer system
+		# Layer counts: [5, 5, 5, 6, 6, 3] → total 2,700 combos
+		var index := stats["serial"] - 1
+		var layer_counts := [5, 5, 5, 6, 6, 3]
+		var skin_multiplier := 1
+		for i in range(2, layer_counts.size()):
+			skin_multiplier *= layer_counts[i]
+		stats["skin"] = ((index / skin_multiplier) % layer_counts[1]) + 2
+
+	# Copy skill values from metadata (already in 0.5-1.0 range)
+	for key in ["collect_amount", "collision_drain", "dry_resistance",
+			"fill_amount", "food_growth", "food_health",
+			"steering_angle", "wander_drain", "wander_power"]:
+		if metadata.has(key):
+			stats[key] = float(metadata[key])
+
+	return stats
+
+
+# ── Unlock Flow ───────────────────────────────────────────────────────────────
+
+## Triggered by the "Unlock Custom Snake" button.
+## Authenticates the user, picks a random untaken combination, and airdrops it.
+func _on_button_unlock_pressed() -> void:
+	button_unlock.disabled = true
+	button_unlock.text = "Connecting..."
+
+	# Step 1: Authenticate if needed
+	if not indienexus.is_authenticated():
+		var ok := await indienexus.authenticate()
+		if not ok:
+			button_unlock.text = "Unlock Custom Snake"
+			button_unlock.disabled = false
+			return
+
+	# Step 2: Query collection for all products
+	button_unlock.text = "Checking availability..."
+	var collection_id := _get_collection_id()
+	if collection_id.is_empty():
+		_show_unlock_error("Collection not configured. Set indienexus/collection_id in settings.")
+		return
+
+	var products := await _get_collection_products(collection_id)
+	if products == null or not products is Array:
+		_show_unlock_error("Could not reach IndieNexus. Check your connection.")
+		return
+
+	# Step 3: Build taken set from products with issuedCount > 0
+	var taken: Array[int] = []
+	var available_products: Array[Dictionary] = []
+	for p in products:
+		if not p is Dictionary:
+			continue
+		var meta: Dictionary = p.get("metadata", {})
+		if not meta.has("combination_index"):
+			continue
+		var idx: int = int(meta["combination_index"])
+		var issued: int = p.get("issuedCount", 0)
+		if issued > 0:
+			taken.append(idx)
 		else:
-			_verification_timer.start(verification_check_time)
-	else:
-		verification_completed.emit(VerificationResult.FAILURE)
+			available_products.append(p)
+
+	# Step 4: Pick random untaken combination
+	if available_products.size() == 0:
+		_show_unlock_error("All custom snakes have been claimed! Check back later.")
+		return
+
+	var chosen: Dictionary = available_products[randi() % available_products.size()]
+	var chosen_product_id: String = chosen.get("id", "")
+
+	# Step 5: Airdrop
+	button_unlock.text = "Unlocking..."
+	var api_key := _get_api_key()
+	if api_key.is_empty():
+		_show_unlock_error("API key not configured. Set indienexus/api_key in settings.")
+		return
+
+	var result = await indienexus.airdrop(chosen_product_id, api_key)
+	if result == null:
+		_show_unlock_error("Airdrop failed. Please try again.")
+		return
+	if result is Dictionary and result.has("error"):
+		_show_unlock_error("Airdrop failed: " + str(result.error))
+		return
+
+	# Step 6: Refresh asset list — the new snake appears instantly
+	await _refresh_asset_list()
+	button_unlock.text = "Unlock Custom Snake"
+	button_unlock.disabled = false
 
 
-func _on_button_quit_mouse_entered() -> void:
-	button_quit.grab_focus()
+func _show_unlock_error(msg: String) -> void:
+	push_error("IndieNexus Unlock: " + msg)
+	# Show error in a simple way — the game doesn't have a dedicated error panel
+	# for the menu, so we reuse the confirm dialog or just reset the button.
+	button_unlock.text = "Unlock Custom Snake"
+	button_unlock.disabled = false
 
 
-func _on_button_quit_pressed() -> void:
-	var result := await confirm()
-	
-	if result:
-		_quit()
+func _get_collection_products(collection_id: String) -> Variant:
+	var api_key := _get_api_key()
+	var url := indienexus.base_url + "/v1/collections/" + collection_id + "/products"
+	var headers := _dict_to_packed({"X-API-Key": api_key})
+	var http := HTTPRequest.new()
+	add_child(http)
+	http.request(url, headers, HTTPClient.METHOD_GET, "")
+	var result: Array = await http.request_completed
+	http.queue_free()
+
+	var response_code := result[1] as int
+	var body: PackedByteArray = result[3]
+	if response_code != 200 or body.size() == 0:
+		return null
+
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) != OK:
+		return null
+	return json.get_data()
 
 
-func _on_button_address_pressed() -> void:
-	DisplayServer.clipboard_set(_verification_address)
-	
-	label_address.text = "COPIED TO CLIPBOARD!"
-	var tween := get_tree().create_tween()
-	tween.set_ease(Tween.EASE_OUT_IN)
-	tween.tween_property(button_address, "scale", Vector2.ZERO, 0.2)
-	tween.tween_property(button_address, "scale", Vector2.ONE, 0.2)
-
-
-func _on_button_cancel_pressed() -> void:
-	verification_completed.emit(VerificationResult.CANCEL)
-
-
-func _on_button_verify_mouse_entered() -> void:
-	button_verify.grab_focus()
-
-
-func _on_button_verify_pressed() -> void:
-	_handle_verify_button()
-
-
-func _on_button_yes_pressed() -> void:
-	confirmed.emit(true)
-
-
-func _on_button_yes_mouse_entered() -> void:
-	button_yes.grab_focus()
-
-
-func _on_button_no_mouse_entered() -> void:
-	button_no.grab_focus()
-
-
-func _on_button_no_pressed() -> void:
-	confirmed.emit(false)
-
-
-func _on_button_settings_mouse_entered() -> void:
-	button_settings.grab_focus()
-
+# ── Settings ──────────────────────────────────────────────────────────────────
 
 func _on_button_settings_pressed() -> void:
 	panel_settings.visible = true
 
 
+func _on_button_close_settings_pressed() -> void:
+	ConfigfileHandler.set_value("audio", "volume_master", _volume_master)
+	ConfigfileHandler.set_value("audio", "volume_bgm", _volume_bgm)
+	ConfigfileHandler.set_value("audio", "volume_sfx", _volume_sfx)
+	panel_settings.visible = false
+
+
 func _on_h_slider_master_value_changed(value: float) -> void:
 	AudioManager.bus_volume("Master", value)
-	_volumeMaster = value
+	_volume_master = value
 
 
 func _on_h_slider_music_value_changed(value: float) -> void:
 	AudioManager.bus_volume("BGM", value)
-	_volumeBgm = value
+	_volume_bgm = value
 
 
 func _on_h_slider_effects_value_changed(value: float) -> void:
 	AudioManager.bus_volume("SFX", value)
-	_volumeSfx = value
-
-
-func _on_button_close_settings_mouse_entered() -> void:
-	button_close_settings.grab_focus()
-
-
-func _on_button_close_settings_pressed() -> void:
-	ConfigfileHandler.set_value("audio", "volume_master", _volumeMaster)
-	ConfigfileHandler.set_value("audio", "volume_bgm", _volumeBgm)
-	ConfigfileHandler.set_value("audio", "volume_sfx", _volumeSfx)
-	
-	panel_settings.visible = false
+	_volume_sfx = value
 
 
 func _on_check_button_full_screen_toggled(toggled_on: bool) -> void:
@@ -405,11 +416,75 @@ func _on_check_button_full_screen_toggled(toggled_on: bool) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 
-func _on_nmkr_error(error) -> void:
-	push_error(error)
-	panel_click_shield.show()
-	panel_error.show()
+# ── Quit ──────────────────────────────────────────────────────────────────────
+
+func _on_button_quit_pressed() -> void:
+	var result := await confirm()
+	if result:
+		AudioManager.audio("bgm_menu").stop()
+		color_rect.visible = true
+		var tween := get_tree().create_tween()
+		tween.set_ease(Tween.EASE_IN)
+		tween.tween_property(color_rect, "color", Color.BLACK, 1.0)
+		tween.finished.connect(func(): get_tree().quit())
 
 
-func _on_button_error_pressed() -> void:
-	_quit()
+# ── Confirm Buttons ───────────────────────────────────────────────────────────
+
+func _on_button_yes_pressed() -> void:
+	confirmed.emit(true)
+
+
+func _on_button_no_pressed() -> void:
+	confirmed.emit(false)
+
+
+# ── Config Helpers ────────────────────────────────────────────────────────────
+
+func _get_collection_id() -> String:
+	return str(ConfigfileHandler.get_value("indienexus", "collection_id") or "")
+
+
+func _get_api_key() -> String:
+	return str(ConfigfileHandler.get_value("indienexus", "api_key") or "")
+
+
+# ── Utilities ─────────────────────────────────────────────────────────────────
+
+func _animate(sprite: Sprite2D, time: float) -> void:
+	var tween := get_tree().create_tween()
+	tween.set_ease(Tween.EASE_OUT_IN)
+	tween.tween_property(sprite, "frame", sprite.hframes - 1, time)
+	await get_tree().create_timer(time + time / sprite.hframes).timeout
+	sprite.frame = 0
+
+
+func _dict_to_packed(d: Dictionary) -> PackedStringArray:
+	var arr: PackedStringArray = []
+	for key in d:
+		arr.append(str(key) + ": " + str(d[key]))
+	return arr
+
+
+func _on_button_settings_mouse_entered() -> void:
+	button_settings.grab_focus()
+
+
+func _on_button_quit_mouse_entered() -> void:
+	button_quit.grab_focus()
+
+
+func _on_button_yes_mouse_entered() -> void:
+	$PanelConfirm/VBoxContainer/HBoxContainer/ButtonYes.grab_focus()
+
+
+func _on_button_no_mouse_entered() -> void:
+	$PanelConfirm/VBoxContainer/HBoxContainer/ButtonNo.grab_focus()
+
+
+func _on_button_close_settings_mouse_entered() -> void:
+	$PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings.grab_focus()
+
+
+func _on_button_unlock_mouse_entered() -> void:
+	button_unlock.grab_focus()
