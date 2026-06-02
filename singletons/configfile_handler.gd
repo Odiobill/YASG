@@ -55,10 +55,6 @@ func erase_section(section: String) -> void:
 
 
 func _defaults():
-	if not _config.has_section_key("indienexus", "collection_id"):
-		_config.set_value("indienexus", "collection_id", "")
-	if not _config.has_section_key("indienexus", "api_key"):
-		_config.set_value("indienexus", "api_key", "")
 	if not _config.has_section_key("audio", "volume_master"):
 		_config.set_value("audio", "volume_master", 1.0)
 	if not _config.has_section_key("audio", "volume_bgm"):

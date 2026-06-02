@@ -442,11 +442,11 @@ func _on_button_no_pressed() -> void:
 # ── Config Helpers ────────────────────────────────────────────────────────────
 
 func _get_collection_id() -> String:
-	return str(ConfigfileHandler.get_value("indienexus", "collection_id") or "")
+	return ProjectSettings.get_setting("indienexus/config/global/collection_id", "")
 
 
 func _get_api_key() -> String:
-	return str(ConfigfileHandler.get_value("indienexus", "api_key") or "")
+	return ProjectSettings.get_setting("indienexus/config/global/api_key", "")
 
 
 # ── Utilities ─────────────────────────────────────────────────────────────────

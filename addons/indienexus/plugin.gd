@@ -21,6 +21,18 @@ const SETTINGS := [
 		"value": false,
 		"hint_string": "If true, logs all HTTP requests and responses to the Godot console",
 	},
+	{
+		"name": "indienexus/config/global/api_key",
+		"type": TYPE_STRING,
+		"value": "",
+		"hint_string": "Project API key from the IndieNexus Dashboard (sk_live_...)",
+	},
+	{
+		"name": "indienexus/config/global/collection_id",
+		"type": TYPE_STRING,
+		"value": "",
+		"hint_string": "UUID of the collection containing custom snake products",
+	},
 ]
 
 
