@@ -393,8 +393,10 @@ func _on_button_unlock_pressed() -> void:
 
 func _show_unlock_error(msg: String) -> void:
 	push_error("IndieNexus Unlock: " + msg)
-	# Show error in a simple way — the game doesn't have a dedicated error panel
-	# for the menu, so we reuse the confirm dialog or just reset the button.
+	# Show error on the button so the player can see it
+	button_unlock.text = msg
+	# Reset after 5 seconds
+	await get_tree().create_timer(5.0).timeout
 	button_unlock.text = "Unlock Custom Snake"
 	button_unlock.disabled = false
 
