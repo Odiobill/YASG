@@ -206,7 +206,7 @@ func _load_custom_snakes() -> void:
 		var asset_id: String = entry.get("asset_id", "")
 
 		# Fetch product details to get metadata
-		var product: Variant = await _get_product(product_id)
+		var product: Variant = await _get_json("/v1/products/" + product_id)
 		if product == null:
 			continue
 
@@ -226,9 +226,9 @@ func _load_custom_snakes() -> void:
 
 ## Fetches a single product from the IndieNexus API.
 ## Uses the API key to query the collection endpoint.
-func _get_product(product_id: String) -> Variant:
+func _get_json(path: String) -> Variant:
 	var api_key := _get_api_key()
-	var url := indienexus.base_url + "/v1/products/" + product_id
+	var url := indienexus.base_url + path
 	var headers := _dict_to_packed({"X-API-Key": api_key})
 	var http := HTTPRequest.new()
 	add_child(http)
@@ -280,7 +280,8 @@ func _build_snake_stats(metadata: Dictionary, product_id: String, asset_id: Stri
 # ── Unlock Flow ───────────────────────────────────────────────────────────────
 
 ## Triggered by the "Unlock Custom Snake" button.
-## Authenticates the user, picks a random untaken combination, and airdrops it.
+## Authenticates the user, discovers all collections in the project,
+## picks a random untaken product, and airdrops it.
 func _on_button_unlock_pressed() -> void:
 	button_unlock.disabled = true
 	button_unlock.text = "Connecting..."
@@ -293,35 +294,47 @@ func _on_button_unlock_pressed() -> void:
 			button_unlock.disabled = false
 			return
 
-	# Step 2: Query collection for all products
+	# Step 2: Get project ID from settings
+	button_unlock.text = "Checking configuration..."
+	var project_id := _get_project_id()
+	if project_id.is_empty():
+		_show_unlock_error("Project not configured. Set indienexus/config/global/project_id in Project Settings.")
+		return
+
+	# Step 3: Discover all collections in this project
+	button_unlock.text = "Discovering collections..."
+	var collections: Variant = await _get_json("/v1/projects/" + project_id + "/collections")
+	if collections == null or not collections is Array or collections.size() == 0:
+		_show_unlock_error("No collections found. Create one in the IndieNexus Dashboard.")
+		return
+
+	# Step 4: Gather products from all collections
 	button_unlock.text = "Checking availability..."
-	var collection_id := _get_collection_id()
-	if collection_id.is_empty():
-		_show_unlock_error("Collection not configured. Set indienexus/collection_id in settings.")
-		return
-
-	var products: Variant = await _get_collection_products(collection_id)
-	if products == null or not products is Array:
-		_show_unlock_error("Could not reach IndieNexus. Check your connection.")
-		return
-
-	# Step 3: Build taken set from products with issuedCount > 0
 	var taken: Array[int] = []
 	var available_products: Array[Dictionary] = []
-	for p in products:
-		if not p is Dictionary:
+	for coll in collections:
+		if not coll is Dictionary:
 			continue
-		var meta: Dictionary = p.get("metadata", {})
-		if not meta.has("combination_index"):
+		var coll_id: String = coll.get("id", "")
+		if coll_id.is_empty():
 			continue
-		var idx: int = int(meta["combination_index"])
-		var issued: int = p.get("issuedCount", 0)
-		if issued > 0:
-			taken.append(idx)
-		else:
-			available_products.append(p)
+		var products: Variant = await _get_json("/v1/collections/" + coll_id + "/products")
+		if products == null or not products is Array:
+			continue
+		for p in products:
+			if not p is Dictionary:
+				continue
+			var meta: Dictionary = p.get("metadata", {})
+			if not meta.has("combination_index"):
+				continue
+			var idx: int = int(meta["combination_index"])
+			var issued: int = p.get("issuedCount", 0)
+			if issued > 0:
+				taken.append(idx)
+			else:
+				available_products.append(p)
 
-	# Step 4: Pick random untaken combination
+	# Step 5: Pick random untaken product
 	if available_products.size() == 0:
 		_show_unlock_error("All custom snakes have been claimed! Check back later.")
 		return
@@ -441,8 +454,8 @@ func _on_button_no_pressed() -> void:
 
 # ── Config Helpers ────────────────────────────────────────────────────────────
 
-func _get_collection_id() -> String:
-	return ProjectSettings.get_setting("indienexus/config/global/collection_id", "")
+func _get_project_id() -> String:
+	return ProjectSettings.get_setting("indienexus/config/global/project_id", "")
 
 
 func _get_api_key() -> String:

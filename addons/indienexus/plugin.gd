@@ -28,10 +28,10 @@ const SETTINGS := [
 		"hint_string": "Project API key from the IndieNexus Dashboard (sk_live_...)",
 	},
 	{
-		"name": "indienexus/config/global/collection_id",
+		"name": "indienexus/config/global/project_id",
 		"type": TYPE_STRING,
 		"value": "",
-		"hint_string": "UUID of the collection containing custom snake products",
+		"hint_string": "UUID of the IndieNexus project (found in Dashboard URL)",
 	},
 ]
 
