@@ -57,7 +57,7 @@ var asset: Dictionary:
 					texture_rect.texture = value["image"]
 				label_name.remove_theme_font_override("font")
 				label_name.remove_theme_font_size_override("font_size")
-				var serial := snake.get("serial", 0)
+				var serial: int = int(snake.get("serial", 0))
 				label_name.text = "YASG " + str(serial) if serial > 0 else value.get("name", "Custom Snake")
 
 			efficiency.visible = true

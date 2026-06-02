@@ -206,7 +206,7 @@ func _load_custom_snakes() -> void:
 		var asset_id: String = entry.get("asset_id", "")
 
 		# Fetch product details to get metadata
-		var product := await _get_product(product_id)
+		var product: Variant = await _get_product(product_id)
 		if product == null:
 			continue
 
@@ -229,7 +229,7 @@ func _load_custom_snakes() -> void:
 func _get_product(product_id: String) -> Variant:
 	var api_key := _get_api_key()
 	var url := indienexus.base_url + "/v1/products/" + product_id
-	var headers := _dict_to_packed(["X-API-Key", api_key])
+	var headers := _dict_to_packed({"X-API-Key": api_key})
 	var http := HTTPRequest.new()
 	add_child(http)
 	http.request(url, headers, HTTPClient.METHOD_GET, "")
@@ -260,7 +260,7 @@ func _build_snake_stats(metadata: Dictionary, product_id: String, asset_id: Stri
 		stats["serial"] = int(metadata["combination_index"])
 		# Derive skin from combination_index using the layer system
 		# Layer counts: [5, 5, 5, 6, 6, 3] → total 2,700 combos
-		var index := stats["serial"] - 1
+		var index: int = int(stats["serial"]) - 1
 		var layer_counts := [5, 5, 5, 6, 6, 3]
 		var skin_multiplier := 1
 		for i in range(2, layer_counts.size()):
@@ -287,7 +287,7 @@ func _on_button_unlock_pressed() -> void:
 
 	# Step 1: Authenticate if needed
 	if not indienexus.is_authenticated():
-		var ok := await indienexus.authenticate()
+		var ok: bool = await indienexus.authenticate()
 		if not ok:
 			button_unlock.text = "Unlock Custom Snake"
 			button_unlock.disabled = false
@@ -300,7 +300,7 @@ func _on_button_unlock_pressed() -> void:
 		_show_unlock_error("Collection not configured. Set indienexus/collection_id in settings.")
 		return
 
-	var products := await _get_collection_products(collection_id)
+	var products: Variant = await _get_collection_products(collection_id)
 	if products == null or not products is Array:
 		_show_unlock_error("Could not reach IndieNexus. Check your connection.")
 		return
@@ -419,7 +419,7 @@ func _on_check_button_full_screen_toggled(toggled_on: bool) -> void:
 # ── Quit ──────────────────────────────────────────────────────────────────────
 
 func _on_button_quit_pressed() -> void:
-	var result := await confirm()
+	var result: bool = await confirm()
 	if result:
 		AudioManager.audio("bgm_menu").stop()
 		color_rect.visible = true

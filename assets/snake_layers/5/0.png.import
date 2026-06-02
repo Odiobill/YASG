@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2pwoss2d5di4"
-path="res://.godot/imported/0.png-f0053f2750d336886a55531d2280af9b.ctex"
+path="res://.godot/imported/0.png-e3f9c8c7a88abbe7fdaaba3263d05f2b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://scenes/nft_generator/layers/5/0.png"
-dest_files=["res://.godot/imported/0.png-f0053f2750d336886a55531d2280af9b.ctex"]
+source_file="res://assets/snake_layers/5/0.png"
+dest_files=["res://.godot/imported/0.png-e3f9c8c7a88abbe7fdaaba3263d05f2b.ctex"]
 
 [params]
 
