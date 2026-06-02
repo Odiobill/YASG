@@ -483,7 +483,7 @@ func _on_button_no_mouse_entered() -> void:
 
 
 func _on_button_close_settings_mouse_entered() -> void:
-	$PanelSettings/VBoxContainer/HBoxContainerSettings/ButtonCloseSettings.grab_focus()
+	$PanelSettings/VBoxContainer/ButtonCloseSettings.grab_focus()
 
 
 func _on_button_unlock_mouse_entered() -> void:
