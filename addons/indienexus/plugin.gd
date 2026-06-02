@@ -45,8 +45,17 @@ func _exit_tree() -> void:
 
 
 func _enable_plugin() -> void:
-	if not _has_settings():
-		_add_settings()
+	for _setting in SETTINGS:
+		var setting: Dictionary = _setting
+		if not ProjectSettings.has_setting(setting["name"]):
+			var property_info := {
+				"name": setting["name"],
+				"type": setting["type"],
+			}
+			if setting.has("hint_string"):
+				property_info["hint_string"] = setting["hint_string"]
+			ProjectSettings.set(setting["name"], setting["value"])
+			ProjectSettings.add_property_info(property_info)
 	print_rich("[color=#6366f1][b]IndieNexus[/b][/color]: Plugin initialized")
 
 
@@ -54,26 +63,6 @@ func _disable_plugin() -> void:
 	if not KEEP_SETTINGS:
 		_remove_settings()
 	print_rich("[color=#6366f1][b]IndieNexus[/b][/color]: Plugin cleaned up")
-
-
-func _has_settings() -> bool:
-	for setting in SETTINGS:
-		if not ProjectSettings.has_setting(setting["name"]):
-			return false
-	return true
-
-
-func _add_settings() -> void:
-	for _setting in SETTINGS:
-		var setting: Dictionary = _setting
-		var property_info := {
-			"name": setting["name"],
-			"type": setting["type"],
-		}
-		if setting.has("hint_string"):
-			property_info["hint_string"] = setting["hint_string"]
-		ProjectSettings.set(setting["name"], setting["value"])
-		ProjectSettings.add_property_info(property_info)
 
 
 func _remove_settings() -> void:
