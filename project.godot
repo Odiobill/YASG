@@ -8,12 +8,16 @@
 
 config_version=5
 
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
 [application]
 
 config/name="YASG"
 config/description="Yet Another Snake Game"
 run/main_scene="res://scenes/loading/loading.tscn"
-config/features=PackedStringArray("4.3", "GL Compatibility")
+config/features=PackedStringArray("4.6", "GL Compatibility")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
 config/icon="res://icon.svg"
@@ -35,7 +39,7 @@ window/stretch/mode="viewport"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/nmkr/plugin.cfg")
+enabled=PackedStringArray("res://addons/indienexus/plugin.cfg")
 
 [input]
 
@@ -67,12 +71,6 @@ pause={
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":80,"key_label":0,"unicode":112,"location":0,"echo":false,"script":null)
 ]
 }
-
-[nmkr]
-
-config/global/api_keys=PackedStringArray()
-config/global/debug=true
-config/global/base_url="https://studio-api.nmkr.io"
 
 [physics]
 
