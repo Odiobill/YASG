@@ -432,27 +432,6 @@ func _on_button_unlock_pressed() -> void:
 	button_unlock.disabled = false
 
 
-func _get_json(path: String) -> Variant:
-	var api_key := _get_api_key()
-	var url := indienexus.base_url + path
-	var headers := _dict_to_packed({"X-API-Key": api_key})
-	var http := HTTPRequest.new()
-	add_child(http)
-	http.request(url, headers, HTTPClient.METHOD_GET, "")
-	var result: Array = await http.request_completed
-	http.queue_free()
-
-	var response_code := result[1] as int
-	var body: PackedByteArray = result[3]
-	if response_code != 200 or body.size() == 0:
-		return null
-
-	var json := JSON.new()
-	if json.parse(body.get_string_from_utf8()) != OK:
-		return null
-	return json.get_data()
-
-
 # ── Settings ──────────────────────────────────────────────────────────────────
 
 func _on_button_settings_pressed() -> void:
